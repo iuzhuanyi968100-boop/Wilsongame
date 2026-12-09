@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>黃博均Wilson Huang專屬遊戲</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0f172a;
+            font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+        }
+
+        /* 封面開始畫面 */
+        #startScreen {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 1rem;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #f8fafc;
+            z-index: 50;
+            padding: 1rem;
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+
+        #startScreen.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .title {
+            font-size: clamp(1.45rem, 4.5vw, 2.4rem);
+            font-weight: 900;
+            text-align: center;
+            letter-spacing: 0.02em;
+            background: linear-gradient(to right, #f97316, #facc15);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 2px 10px rgba(249, 115, 22, 0.25);
+        }
+
+        /* 球員選擇卡片區 (支援32位巨星捲動與分類) */
+        .player-select-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            max-width: 780px;
+            flex: 1;
+            max-height: 68vh;
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 1.25rem;
+            padding: 0.85rem;
+        }
+
+        .select-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            gap: 0.5rem;
+        }
+
+        .select-label {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #cbd5e1;
+        }
+
+        .filter-tabs {
+            display: flex;
+            gap: 0.35rem;
+        }
+
+        .filter-btn {
+            background: rgba(15, 23, 42, 0.8);
+            color: #94a3b8;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 999px;
+            padding: 0.25rem 0.7rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .filter-btn.active {
+            background: #f97316;
+            color: #ffffff;
+            border-color: #f97316;
+        }
+
+        .player-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+            gap: 0.6rem;
+            width: 100%;
+            overflow-y: auto;
+            padding-right: 0.25rem;
+            touch-action: pan-y;
+        }
+
+        .player-cards::-webkit-scrollbar {
+            width: 6px;
+        }
+        .player-cards::-webkit-scrollbar-thumb {
+            background: rgba(249, 115, 22, 0.6);
+            border-radius: 999px;
+        }
+
+        .player-card {
+            background: rgba(15, 23, 42, 0.85);
+            border: 2px solid rgba(148, 163, 184, 0.25);
+            border-radius: 0.9rem;
+            padding: 0.65rem 0.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .player-card:hover {
+            border-color: rgba(249, 115, 22, 0.6);
+        }
+
+        .player-card.selected {
+            border-color: #f97316;
+            background: linear-gradient(180deg, rgba(249, 115, 22, 0.22) 0%, rgba(15, 23, 42, 0.95) 100%);
+            box-shadow: 0 0 15px rgba(249, 115, 22, 0.35);
+        }
+
+        .player-badge {
+            display: inline-block;
+            font-size: 0.65rem;
+            font-weight: 800;
+            padding: 0.1rem 0.45rem;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #38bdf8;
+            margin-bottom: 0.2rem;
+        }
+
+        .player-name {
+            font-size: 0.88rem;
+            font-weight: 800;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .player-role {
+            font-size: 0.68rem;
+            color: #94a3b8;
+            margin-bottom: 0.35rem;
+        }
+
+        .stat-bar-bg {
+            width: 100%;
+            height: 5px;
+            background: #334155;
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 0.2rem;
+        }
+
+        .stat-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #22c55e, #4ade80);
+            border-radius: 999px;
+        }
+
+        .green-pct-text {
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #4ade80;
+            margin-top: 0.25rem;
+        }
+
+        .match-info-bar {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            font-size: 0.85rem;
+            color: #cbd5e1;
+            font-weight: 700;
+        }
+
+        .start-btn {
+            padding: 0.8rem 2.4rem;
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #ffffff;
+            background: linear-gradient(to bottom, #f97316, #ea580c);
+            border: none;
+            border-radius: 9999px;
+            cursor: pointer;
+            box-shadow: 0 10px 20px -3px rgba(234, 88, 12, 0.5), inset 0 1px 1px rgba(255,255,255,0.4);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 24px -3px rgba(234, 88, 12, 0.65), inset 0 1px 1px rgba(255,255,255,0.4);
+        }
+
+        .start-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* 3D 遊戲畫布容器 */
+        #gameContainer {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* 遊戲內 HUD 介面 */
+        #gameUI {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 0.85rem 1rem;
+            opacity: 0;
+            transition: opacity 0.35s ease;
+        }
+
+        #gameUI.visible {
+            opacity: 1;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+
+        .scoreboard {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 1rem;
+            padding: 0.6rem 1rem;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+        }
+
+        .stat-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-label {
+            font-size: 0.68rem;
+            color: #94a3b8;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            max-width: 82px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .stat-value {
+            font-size: 1.55rem;
+            font-weight: 900;
+            color: #f97316;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .back-btn {
+            pointer-events: auto;
+            background: rgba(15, 23, 42, 0.85);
+            color: #e2e8f0;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 999px;
+            padding: 0.65rem 1.15rem;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            transition: background 0.15s;
+        }
+
+        .back-btn:active {
+            background: rgba(51, 65, 85, 0.9);
+        }
+
+        /* 浮動得分提示 */
+        #feedbackBanner {
+            position: fixed;
+            top: 16%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.85);
+            background: linear-gradient(135deg, rgba(249, 115, 22, 0.95), rgba(234, 88, 12, 0.95));
+            color: #fff;
+            font-size: 1.25rem;
+            font-weight: 900;
+            padding: 0.55rem 1.4rem;
+            border-radius: 999px;
+            box-shadow: 0 10px 25px rgba(234, 88, 12, 0.5);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 30;
+            white-space: nowrap;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        #feedbackBanner.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* 右側垂直投籃條 */
+        #shotMeterContainer {
+            position: fixed;
+            right: 24px;
+            top: 48%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.45rem;
+            z-index: 25;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease;
+        }
+
+        #shotMeterContainer.active {
+            opacity: 1;
+        }
+
+        .meter-label {
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: #f8fafc;
+            background: rgba(15, 23, 42, 0.8);
+            padding: 0.2rem 0.5rem;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            white-space: nowrap;
+        }
+
+        .shot-meter-track {
+            position: relative;
+            width: 24px;
+            height: 200px;
+            background: rgba(15, 23, 42, 0.9);
+            border: 2.5px solid #cbd5e1;
+            border-radius: 999px;
+            overflow: hidden;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6);
+        }
+
+        #shotGreenZone {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 33%;
+            background: linear-gradient(180deg, #16a34a 0%, #4ade80 100%);
+            border-bottom: 2px solid #ffffff;
+            z-index: 2;
+        }
+
+        #shotFillBar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 0%;
+            background: linear-gradient(0deg, #f97316 0%, #facc15 100%);
+            z-index: 1;
+        }
+
+        #shotCursor {
+            position: absolute;
+            bottom: 0%;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: #ffffff;
+            box-shadow: 0 0 8px #ffffff;
+            z-index: 3;
+            transform: translateY(50%);
+        }
+
+        /* 手機版底部控制區 */
+        .mobile-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            width: 100%;
+            padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+        }
+
+        #joystickZone {
+            pointer-events: auto;
+            position: relative;
+            width: 124px;
+            height: 124px;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, 0.55);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(4px);
+            touch-action: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #joystickKnob {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #f8fafc, #94a3b8);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+            transform: translate(0px, 0px);
+            pointer-events: none;
+        }
+
+        /* 右下角投籃 / 扣籃按鍵 */
+        #shootBtn {
+            pointer-events: auto;
+            width: 98px;
+            height: 98px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #fb923c, #ea580c);
+            border: 4px solid #fff7ed;
+            color: #ffffff;
+            font-size: 1.25rem;
+            font-weight: 900;
+            letter-spacing: 0.05em;
+            box-shadow: 0 10px 25px rgba(234, 88, 12, 0.65), inset 0 2px 4px rgba(255, 255, 255, 0.5);
+            cursor: pointer;
+            touch-action: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.1s ease, background 0.15s ease;
+        }
+
+        #shootBtn.dunk-mode {
+            background: radial-gradient(circle at 30% 30%, #facc15, #dc2626);
+            box-shadow: 0 10px 25px rgba(220, 38, 38, 0.7), inset 0 2px 4px rgba(255, 255, 255, 0.6);
+        }
+
+        #shootBtn:active, #shootBtn.pressing {
+            transform: scale(0.92);
+        }
+
+        #shootBtn span {
+            font-size: 0.7rem;
+            font-weight: 700;
+            opacity: 0.92;
+        }
+    </style>
+</head>
+<body>
+    <!-- 封面開始畫面與 32 位超級巨星選擇 -->
+    <div id="startScreen">
+        <div class="title">黃博均Wilson Huang專屬遊戲</div>
+
+        <div class="player-select-section">
+            <div class="select-header">
+                <div class="select-label" id="selectedSummary">已選：Stephen Curry (綠區 33%)</div>
+                <div class="filter-tabs" id="filterTabs">
+                    <button class="filter-btn active" data-pos="ALL">全部 (32)</button>
+                    <button class="filter-btn" data-pos="G">後衛</button>
+                    <button class="filter-btn" data-pos="F">前鋒</button>
+                    <button class="filter-btn" data-pos="C">中鋒</button>
+                </div>
+            </div>
+            <div class="player-cards" id="playerCards">
+                <!-- 由 JS 動態渲染 32 位 NBA 超級巨星 -->
+            </div>
+        </div>
+
+        <div class="match-info-bar">
+            <span>🏀 自由跑位投籃 · 衝入籃下可發動霸氣扣籃！</span>
+        </div>
+
+        <button class="start-btn" id="startBtn">開始遊玩</button>
+    </div>
+
+    <!-- 3D 遊戲畫布容器 -->
+    <div id="gameContainer"></div>
+
+    <!-- 遊戲內 HUD 介面 -->
+    <div id="gameUI">
+        <div class="top-bar">
+            <div class="scoreboard">
+                <div class="stat-box">
+                    <span class="stat-label" id="playerHudName">CURRY</span>
+                    <span class="stat-value" id="scoreVal">0</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">命中球數</span>
+                    <span class="stat-value" id="makesVal">0</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">連續進球</span>
+                    <span class="stat-value" id="streakVal">0</span>
+                </div>
+            </div>
+            <button class="back-btn" id="backBtn">更換球員</button>
+        </div>
+
+        <div class="mobile-controls">
+            <div id="joystickZone">
+                <div id="joystickKnob"></div>
+            </div>
+            <button id="shootBtn">
+                <strong id="shootBtnTitle">投籃</strong>
+                <span id="shootBtnSub">按住蓄力</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 浮動得分提示 -->
+    <div id="feedbackBanner"></div>
+
+    <!-- 右側垂直投籃條 -->
+    <div id="shotMeterContainer">
+        <div class="meter-label" id="meterPlayerTag">Stephen Curry (極快) 綠區 33%</div>
+        <div class="shot-meter-track">
+            <div id="shotGreenZone" style="height: 33%;"></div>
+            <div id="shotFillBar" style="height: 0%;"></div>
+            <div id="shotCursor" style="bottom: 0%;"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- 32 位 NBA 超級巨星資料庫 (綠色區域嚴格最高 33%，依現實投射與出手速度設定，canDunk 控制是否能扣籃) ---
+        const PLAYERS = [
+            { name: "Stephen Curry", pos: "G", posLabel: "控衛", shooting: 99, greenPercent: 33, jerseyColor: 0x1d4ed8, shortsColor: 0xfacc15, moveSpeed: 5.1, chargeSpeed: 168, releaseLabel: "極快", canDunk: false },
+            { name: "Klay Thompson", pos: "G", posLabel: "分衛", shooting: 97, greenPercent: 32, jerseyColor: 0x2563eb, shortsColor: 0xfacc15, moveSpeed: 4.7, chargeSpeed: 162, releaseLabel: "極快", canDunk: false },
+            { name: "Kevin Durant", pos: "F", posLabel: "前鋒", shooting: 96, greenPercent: 32, jerseyColor: 0x0f172a, shortsColor: 0x334155, moveSpeed: 4.8, chargeSpeed: 148, releaseLabel: "快", canDunk: true },
+            { name: "Damian Lillard", pos: "G", posLabel: "控衛", shooting: 95, greenPercent: 31, jerseyColor: 0xdc2626, shortsColor: 0x0f172a, moveSpeed: 5.0, chargeSpeed: 160, releaseLabel: "極快", canDunk: false },
+            { name: "Ray Allen", pos: "G", posLabel: "分衛", shooting: 96, greenPercent: 32, jerseyColor: 0x15803d, shortsColor: 0xfacc15, moveSpeed: 4.8, chargeSpeed: 158, releaseLabel: "快", canDunk: true },
+            { name: "Reggie Miller", pos: "G", posLabel: "分衛", shooting: 95, greenPercent: 31, jerseyColor: 0xeab308, shortsColor: 0x1e3a8a, moveSpeed: 4.8, chargeSpeed: 156, releaseLabel: "快", canDunk: false },
+            { name: "Devin Booker", pos: "G", posLabel: "分衛", shooting: 93, greenPercent: 30, jerseyColor: 0x7c3aed, shortsColor: 0xf97316, moveSpeed: 4.9, chargeSpeed: 150, releaseLabel: "快", canDunk: false },
+            { name: "Kyrie Irving", pos: "G", posLabel: "控衛", shooting: 93, greenPercent: 30, jerseyColor: 0x0284c7, shortsColor: 0x0f172a, moveSpeed: 5.3, chargeSpeed: 152, releaseLabel: "快", canDunk: false },
+            { name: "Luka Dončić", pos: "G", posLabel: "控衛", shooting: 92, greenPercent: 29, jerseyColor: 0x1e40af, shortsColor: 0xe2e8f0, moveSpeed: 4.5, chargeSpeed: 140, releaseLabel: "適中", canDunk: false },
+            { name: "James Harden", pos: "G", posLabel: "分衛", shooting: 91, greenPercent: 29, jerseyColor: 0xb91c1c, shortsColor: 0x0f172a, moveSpeed: 4.7, chargeSpeed: 144, releaseLabel: "適中", canDunk: true },
+            { name: "Trae Young", pos: "G", posLabel: "控衛", shooting: 91, greenPercent: 29, jerseyColor: 0xe11d48, shortsColor: 0xfacc15, moveSpeed: 5.2, chargeSpeed: 158, releaseLabel: "快", canDunk: false },
+            { name: "Kobe Bryant", pos: "G", posLabel: "分衛", shooting: 91, greenPercent: 29, jerseyColor: 0xfacc15, shortsColor: 0x7e22ce, moveSpeed: 5.0, chargeSpeed: 148, releaseLabel: "快", canDunk: true },
+            { name: "Michael Jordan", pos: "G", posLabel: "分衛", shooting: 90, greenPercent: 28, jerseyColor: 0xdc2626, shortsColor: 0x0f172a, moveSpeed: 5.2, chargeSpeed: 146, releaseLabel: "快", canDunk: true },
+            { name: "Jayson Tatum", pos: "F", posLabel: "前鋒", shooting: 90, greenPercent: 28, jerseyColor: 0x16a34a, shortsColor: 0xf8fafc, moveSpeed: 4.8, chargeSpeed: 142, releaseLabel: "適中", canDunk: true },
+            { name: "Paul George", pos: "F", posLabel: "前鋒", shooting: 90, greenPercent: 28, jerseyColor: 0x2563eb, shortsColor: 0xdc2626, moveSpeed: 4.8, chargeSpeed: 145, releaseLabel: "快", canDunk: true },
+            { name: "Dirk Nowitzki", pos: "F", posLabel: "前鋒", shooting: 92, greenPercent: 29, jerseyColor: 0x1d4ed8, shortsColor: 0xf8fafc, moveSpeed: 4.3, chargeSpeed: 132, releaseLabel: "適中", canDunk: false },
+            { name: "Larry Bird", pos: "F", posLabel: "前鋒", shooting: 94, greenPercent: 31, jerseyColor: 0x15803d, shortsColor: 0xf8fafc, moveSpeed: 4.5, chargeSpeed: 145, releaseLabel: "快", canDunk: false },
+            { name: "Kawhi Leonard", pos: "F", posLabel: "前鋒", shooting: 89, greenPercent: 27, jerseyColor: 0x1e293b, shortsColor: 0x0284c7, moveSpeed: 4.7, chargeSpeed: 138, releaseLabel: "適中", canDunk: true },
+            { name: "Shai Gilgeous-Alexander", pos: "G", posLabel: "控衛", shooting: 89, greenPercent: 27, jerseyColor: 0x0ea5e9, shortsColor: 0xf97316, moveSpeed: 5.1, chargeSpeed: 144, releaseLabel: "適中", canDunk: false },
+            { name: "Anthony Edwards", pos: "G", posLabel: "分衛", shooting: 88, greenPercent: 27, jerseyColor: 0x1e3a8a, shortsColor: 0x4ade80, moveSpeed: 5.2, chargeSpeed: 148, releaseLabel: "快", canDunk: true },
+            { name: "Donovan Mitchell", pos: "G", posLabel: "分衛", shooting: 89, greenPercent: 27, jerseyColor: 0x991b1b, shortsColor: 0xfacc15, moveSpeed: 5.1, chargeSpeed: 150, releaseLabel: "快", canDunk: true },
+            { name: "Nikola Jokić", pos: "C", posLabel: "中鋒", shooting: 88, greenPercent: 27, jerseyColor: 0x1e3a8a, shortsColor: 0xfacc15, moveSpeed: 4.2, chargeSpeed: 126, releaseLabel: "偏慢", canDunk: false },
+            { name: "Karl-Anthony Towns", pos: "C", posLabel: "中鋒", shooting: 89, greenPercent: 27, jerseyColor: 0x0369a1, shortsColor: 0x4ade80, moveSpeed: 4.3, chargeSpeed: 136, releaseLabel: "適中", canDunk: true },
+            { name: "LeBron James", pos: "F", posLabel: "前鋒", shooting: 85, greenPercent: 25, jerseyColor: 0x7e22ce, shortsColor: 0xfacc15, moveSpeed: 5.0, chargeSpeed: 136, releaseLabel: "適中", canDunk: true },
+            { name: "Joel Embiid", pos: "C", posLabel: "中鋒", shooting: 84, greenPercent: 24, jerseyColor: 0x1d4ed8, shortsColor: 0xdc2626, moveSpeed: 4.2, chargeSpeed: 128, releaseLabel: "偏慢", canDunk: true },
+            { name: "Victor Wembanyama", pos: "C", posLabel: "中鋒", shooting: 83, greenPercent: 24, jerseyColor: 0x334155, shortsColor: 0xe2e8f0, moveSpeed: 4.5, chargeSpeed: 134, releaseLabel: "適中", canDunk: true },
+            { name: "Jimmy Butler", pos: "F", posLabel: "前鋒", shooting: 81, greenPercent: 23, jerseyColor: 0xb91c1c, shortsColor: 0x0f172a, moveSpeed: 4.8, chargeSpeed: 136, releaseLabel: "適中", canDunk: true },
+            { name: "Anthony Davis", pos: "C", posLabel: "中鋒", shooting: 78, greenPercent: 21, jerseyColor: 0xfacc15, shortsColor: 0x7e22ce, moveSpeed: 4.5, chargeSpeed: 130, releaseLabel: "偏慢", canDunk: true },
+            { name: "Ja Morant", pos: "G", posLabel: "控衛", shooting: 79, greenPercent: 22, jerseyColor: 0x0284c7, shortsColor: 0xfacc15, moveSpeed: 5.4, chargeSpeed: 146, releaseLabel: "快", canDunk: true },
+            { name: "Zion Williamson", pos: "F", posLabel: "前鋒", shooting: 72, greenPercent: 18, jerseyColor: 0x1e3a8a, shortsColor: 0xdc2626, moveSpeed: 4.9, chargeSpeed: 130, releaseLabel: "偏慢", canDunk: true },
+            { name: "Giannis Antetokounmpo", pos: "F", posLabel: "前鋒", shooting: 70, greenPercent: 17, jerseyColor: 0x15803d, shortsColor: 0xf8fafc, moveSpeed: 5.1, chargeSpeed: 122, releaseLabel: "偏慢", canDunk: true },
+            { name: "Shaquille O'Neal", pos: "C", posLabel: "中鋒", shooting: 48, greenPercent: 14, jerseyColor: 0xf97316, shortsColor: 0x1d4ed8, moveSpeed: 4.1, chargeSpeed: 105, releaseLabel: "偏慢", canDunk: true }
+        ];
+
+        let selectedPlayerIndex = 0;
+
+        // --- 遊戲狀態變數 ---
+        let isGameActive = false;
+        let score = 0;
+        let makes = 0;
+        let streak = 0;
+
+        // --- Three.js 核心物件 ---
+        let scene, camera, renderer;
+        let basketball, hoopGroup, netMesh;
+        let playerMesh, playerJerseyMat, playerShortsMat, playerLeftArm, playerRightArm, playerLeftLeg, playerRightLeg, rangeRing;
+        let rimPosition = new THREE.Vector3(0, 3.05, -6.5);
+        const rimRadius = 0.45;
+        const ballRadius = 0.24;
+
+        // --- 球員與籃球物理狀態 ---
+        let playerPos = new THREE.Vector3(0, 0, -1.2);
+        let ballPos = new THREE.Vector3(0, 1.35, -1.5);
+        let ballVel = new THREE.Vector3(0, 0, 0);
+        let ballAngVel = new THREE.Vector3(0, 0, 0);
+
+        let isBallThrown = false;
+        let hasScoredThisShot = false;
+        let touchedRimThisShot = false;
+        let prevBallY = 1.35;
+        let resetTimer = null;
+
+        // --- 扣籃 / 籃下上籃與跳躍物理 ---
+        let playerJumpY = 0;
+        let playerJumpVel = 0;
+        let isDunking = false;
+        let isLayupAction = false;
+        let dunkProgress = 0;
+        let dunkStartPos = new THREE.Vector3();
+        let stepSoundCooldown = 0;
+        const DUNK_RANGE = 2.45; // 距離籃框 2.45 公尺內可發動扣籃或籃下挑籃
+
+        // --- 搖桿與鍵盤移動輸入 ---
+        let moveInput = { x: 0, z: 0 };
+        let keysPressed = {};
+
+        // --- 投籃條狀態 ---
+        let isChargingShot = false;
+        let shotMeterValue = 0;
+
+        // --- 音效系統 (Tone.js) ---
+        let synthBounce, synthSwish, synthGreen, synthRelease, synthDunkBoom, synthStep, synthCheer;
+        let audioInitialized = false;
+
+        function initAudio() {
+            if (audioInitialized) return;
+            try {
+                Tone.start();
+                synthBounce = new Tone.MembraneSynth({
+                    pitchDecay: 0.05,
+                    octaves: 3,
+                    envelope: { attack: 0.001, decay: 0.15, sustain: 0 }
+                }).toDestination();
+                synthBounce.volume.value = -8;
+
+                synthSwish = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.01, decay: 0.25, sustain: 0.1, release: 0.4 }
+                }).toDestination();
+                synthSwish.volume.value = -6;
+
+                synthGreen = new Tone.Synth({
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 0.005, decay: 0.12, sustain: 0, release: 0.1 }
+                }).toDestination();
+                synthGreen.volume.value = -4;
+
+                synthRelease = new Tone.Synth({
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 0.005, decay: 0.09, sustain: 0, release: 0.08 }
+                }).toDestination();
+                synthRelease.volume.value = -10;
+
+                synthDunkBoom = new Tone.MembraneSynth({
+                    pitchDecay: 0.14,
+                    octaves: 4,
+                    envelope: { attack: 0.002, decay: 0.35, sustain: 0.05, release: 0.25 }
+                }).toDestination();
+                synthDunkBoom.volume.value = -2;
+
+                synthStep = new Tone.MembraneSynth({
+                    pitchDecay: 0.02,
+                    octaves: 1.5,
+                    envelope: { attack: 0.001, decay: 0.05, sustain: 0 }
+                }).toDestination();
+                synthStep.volume.value = -22;
+
+                synthCheer = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "sawtooth" },
+                    envelope: { attack: 0.02, decay: 0.3, sustain: 0.15, release: 0.4 }
+                }).toDestination();
+                synthCheer.volume.value = -12;
+
+                audioInitialized = true;
+            } catch (e) {}
+        }
+
+        function playBounceSound(intensity = 1) {
+            if (!audioInitialized || !synthBounce) return;
+            try {
+                const vel = Math.min(1, Math.max(0.1, intensity));
+                synthBounce.triggerAttackRelease("C2", "16n", undefined, vel);
+            } catch (e) {}
+        }
+
+        function playGreenReleaseSound() {
+            if (!audioInitialized || !synthGreen) return;
+            try {
+                synthGreen.triggerAttackRelease("A5", "16n");
+            } catch (e) {}
+        }
+
+        function playReleaseSound() {
+            if (!audioInitialized || !synthRelease) return;
+            try {
+                synthRelease.triggerAttackRelease("E4", "32n");
+            } catch (e) {}
+        }
+
+        function playDunkImpactSound() {
+            if (!audioInitialized || !synthDunkBoom) return;
+            try {
+                synthDunkBoom.triggerAttackRelease("G1", "8n");
+                playBounceSound(1.0);
+            } catch (e) {}
+        }
+
+        function playStepSound() {
+            if (!audioInitialized || !synthStep) return;
+            try {
+                synthStep.triggerAttackRelease("F1", "32n", undefined, 0.25);
+            } catch (e) {}
+        }
+
+        function playScoreSound(isSwish, currentStreak = 1) {
+            if (!audioInitialized || !synthSwish) return;
+            try {
+                if (isSwish) {
+                    synthSwish.triggerAttackRelease(["C5", "E5", "G5", "B5"], "8n");
+                } else {
+                    synthSwish.triggerAttackRelease(["G4", "C5", "E5"], "8n");
+                }
+                if (currentStreak >= 2 && synthCheer) {
+                    synthCheer.triggerAttackRelease(["C4", "G4", "C5"], "8n", "+0.08");
+                }
+            } catch (e) {}
+        }
+
+        // --- 渲染 32 位巨星卡片列表 ---
+        function renderPlayerCards(posFilter = 'ALL') {
+            const container = document.getElementById('playerCards');
+            container.innerHTML = '';
+
+            PLAYERS.forEach((p, idx) => {
+                if (posFilter !== 'ALL' && p.pos !== posFilter) return;
+
+                const card = document.createElement('div');
+                card.className = 'player-card' + (idx === selectedPlayerIndex ? ' selected' : '');
+                const barWidth = Math.round((p.greenPercent / 33) * 100);
+                const dunkTag = p.canDunk ? "可扣籃" : "僅上籃/投籃";
+
+                card.innerHTML = `
+                    <div class="player-badge">${p.posLabel} · 投射 ${p.shooting} · ${dunkTag}</div>
+                    <div class="player-name">${p.name}</div>
+                    <div class="player-role">出手：${p.releaseLabel} · 速度 ${p.moveSpeed}</div>
+                    <div class="stat-bar-bg"><div class="stat-bar-fill" style="width: ${barWidth}%;"></div></div>
+                    <div class="green-pct-text">綠色區域：${p.greenPercent}%</div>
+                `;
+
+                card.addEventListener('click', () => {
+                    selectedPlayerIndex = idx;
+                    document.querySelectorAll('.player-card').forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                    applySelectedPlayerStats();
+                });
+
+                container.appendChild(card);
+            });
+        }
+
+        // --- 初始化 3D 場景 ---
+        function init3DScene() {
+            const container = document.getElementById('gameContainer');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a);
+            scene.fog = new THREE.FogExp2(0x0f172a, 0.022);
+
+            camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 2.7, 2.3);
+            camera.lookAt(0, 2.1, -6.5);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+            scene.add(ambientLight);
+
+            const spotLight = new THREE.SpotLight(0xfff7ed, 1.25);
+            spotLight.position.set(4, 12, 4);
+            spotLight.angle = Math.PI / 4;
+            spotLight.penumbra = 0.4;
+            spotLight.castShadow = true;
+            spotLight.shadow.mapSize.width = 1024;
+            spotLight.shadow.mapSize.height = 1024;
+            scene.add(spotLight);
+
+            const rimLight = new THREE.PointLight(0xf97316, 0.6, 12);
+            rimLight.position.set(0, 4.5, -5.5);
+            scene.add(rimLight);
+
+            const courtGeo = new THREE.PlaneGeometry(16, 20);
+            const courtMat = new THREE.MeshStandardMaterial({
+                map: createCourtTexture(),
+                roughness: 0.35,
+                metalness: 0.05
+            });
+            const courtMesh = new THREE.Mesh(courtGeo, courtMat);
+            courtMesh.rotation.x = -Math.PI / 2;
+            courtMesh.position.set(0, 0, -3);
+            courtMesh.receiveShadow = true;
+            scene.add(courtMesh);
+
+            const wallGeo = new THREE.BoxGeometry(24, 10, 1);
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+            const backWall = new THREE.Mesh(wallGeo, wallMat);
+            backWall.position.set(0, 5, -11);
+            scene.add(backWall);
+
+            buildHoop();
+            buildPlayerCharacter();
+
+            const ballGeo = new THREE.SphereGeometry(ballRadius, 32, 32);
+            const ballMat = new THREE.MeshStandardMaterial({
+                map: createBasketballTexture(),
+                roughness: 0.55,
+                metalness: 0.05
+            });
+            basketball = new THREE.Mesh(ballGeo, ballMat);
+            basketball.castShadow = true;
+            basketball.receiveShadow = true;
+            scene.add(basketball);
+
+            resetBall();
+
+            window.addEventListener('resize', onWindowResize);
+            setupMobileAndKeyboardControls();
+        }
+
+        function buildPlayerCharacter() {
+            const p = PLAYERS[selectedPlayerIndex];
+            playerMesh = new THREE.Group();
+
+            // 球衣上身
+            const bodyGeo = new THREE.CylinderGeometry(0.24, 0.22, 0.72, 16);
+            playerJerseyMat = new THREE.MeshStandardMaterial({
+                color: p.jerseyColor,
+                roughness: 0.4
+            });
+            const body = new THREE.Mesh(bodyGeo, playerJerseyMat);
+            body.position.y = 1.08;
+            body.castShadow = true;
+            playerMesh.add(body);
+
+            // 球褲
+            const shortsGeo = new THREE.CylinderGeometry(0.23, 0.25, 0.34, 16);
+            playerShortsMat = new THREE.MeshStandardMaterial({
+                color: p.shortsColor,
+                roughness: 0.5
+            });
+            const shorts = new THREE.Mesh(shortsGeo, playerShortsMat);
+            shorts.position.y = 0.62;
+            shorts.castShadow = true;
+            playerMesh.add(shorts);
+
+            // 頭部與髮型細節
+            const headGeo = new THREE.SphereGeometry(0.19, 20, 20);
+            const headMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.5 });
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.position.y = 1.65;
+            head.castShadow = true;
+            playerMesh.add(head);
+
+            const hairGeo = new THREE.SphereGeometry(0.198, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52);
+            const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+            const hair = new THREE.Mesh(hairGeo, hairMat);
+            hair.position.y = 1.66;
+            playerMesh.add(hair);
+
+            // 左右手臂與球鞋
+            const armGeo = new THREE.CylinderGeometry(0.055, 0.05, 0.52, 10);
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.5 });
+
+            playerLeftArm = new THREE.Mesh(armGeo, skinMat);
+            playerLeftArm.position.set(-0.31, 1.12, 0.08);
+            playerLeftArm.rotation.x = -0.35;
+            playerLeftArm.castShadow = true;
+            playerMesh.add(playerLeftArm);
+
+            playerRightArm = new THREE.Mesh(armGeo, skinMat);
+            playerRightArm.position.set(0.31, 1.12, 0.08);
+            playerRightArm.rotation.x = -0.35;
+            playerRightArm.castShadow = true;
+            playerMesh.add(playerRightArm);
+
+            const legGeo = new THREE.CylinderGeometry(0.075, 0.06, 0.48, 12);
+            const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+
+            playerLeftLeg = new THREE.Group();
+            const lLegMesh = new THREE.Mesh(legGeo, skinMat);
+            lLegMesh.position.y = -0.24;
+            lLegMesh.castShadow = true;
+            const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.24), shoeMat);
+            lShoe.position.set(0, -0.46, 0.04);
+            lShoe.castShadow = true;
+            playerLeftLeg.add(lLegMesh, lShoe);
+            playerLeftLeg.position.set(-0.12, 0.48, 0);
+            playerMesh.add(playerLeftLeg);
+
+            playerRightLeg = new THREE.Group();
+            const rLegMesh = new THREE.Mesh(legGeo, skinMat);
+            rLegMesh.position.y = -0.24;
+            rLegMesh.castShadow = true;
+            const rShoe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.24), shoeMat);
+            rShoe.position.set(0, -0.46, 0.04);
+            rShoe.castShadow = true;
+            playerRightLeg.add(rLegMesh, rShoe);
+            playerRightLeg.position.set(0.12, 0.48, 0);
+            playerMesh.add(playerRightLeg);
+
+            const ringGeo = new THREE.RingGeometry(0.35, 0.48, 32);
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.8
+            });
+            rangeRing = new THREE.Mesh(ringGeo, ringMat);
+            rangeRing.rotation.x = -Math.PI / 2;
+            rangeRing.position.y = 0.02;
+            playerMesh.add(rangeRing);
+
+            playerMesh.position.copy(playerPos);
+            scene.add(playerMesh);
+        }
+
+        function buildHoop() {
+            hoopGroup = new THREE.Group();
+
+            const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.3 });
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 4.2, 16), poleMat);
+            pole.position.set(0, 2.1, -8.3);
+            pole.castShadow = true;
+            hoopGroup.add(pole);
+
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 1.5), poleMat);
+            arm.position.set(0, 3.85, -7.55);
+            arm.castShadow = true;
+            hoopGroup.add(arm);
+
+            const backboardGeo = new THREE.BoxGeometry(2.1, 1.35, 0.08);
+            const backboardMat = new THREE.MeshPhysicalMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.35,
+                roughness: 0.1,
+                metalness: 0.1,
+                reflectivity: 0.9
+            });
+            const backboard = new THREE.Mesh(backboardGeo, backboardMat);
+            backboard.position.set(0, 3.45, -6.92);
+            backboard.castShadow = true;
+            hoopGroup.add(backboard);
+
+            const borderMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+            const topBorder = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.04, 0.09), borderMat);
+            topBorder.position.set(0, 4.11, -6.92);
+            hoopGroup.add(topBorder);
+
+            const botBorder = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.04, 0.09), borderMat);
+            botBorder.position.set(0, 2.79, -6.92);
+            hoopGroup.add(botBorder);
+
+            const leftBorder = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.35, 0.09), borderMat);
+            leftBorder.position.set(-1.04, 3.45, -6.92);
+            hoopGroup.add(leftBorder);
+
+            const rightBorder = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.35, 0.09), borderMat);
+            rightBorder.position.set(1.04, 3.45, -6.92);
+            hoopGroup.add(rightBorder);
+
+            const shooterSquare = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.46, 0.085), borderMat);
+            shooterSquare.position.set(0, 3.12, -6.92);
+            hoopGroup.add(shooterSquare);
+
+            const rimGeo = new THREE.TorusGeometry(rimRadius, 0.028, 16, 40);
+            const rimMat = new THREE.MeshStandardMaterial({
+                color: 0xea580c,
+                roughness: 0.3,
+                metalness: 0.7
+            });
+            const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+            rimMesh.rotation.x = Math.PI / 2;
+            rimMesh.position.copy(rimPosition);
+            rimMesh.castShadow = true;
+            hoopGroup.add(rimMesh);
+
+            const netPoints = [];
+            const netHeight = 0.55;
+            const segments = 12;
+            for (let i = 0; i <= segments; i++) {
+                const t = i / segments;
+                const y = rimPosition.y - t * netHeight;
+                const radiusAtY = rimRadius * (1 - t * 0.35);
+                const circlePts = [];
+                for (let j = 0; j <= 16; j++) {
+                    const angle = (j / 16) * Math.PI * 2;
+                    circlePts.push(new THREE.Vector3(
+                        rimPosition.x + Math.cos(angle) * radiusAtY,
+                        y,
+                        rimPosition.z + Math.sin(angle) * radiusAtY
+                    ));
+                }
+                netPoints.push(circlePts);
+            }
+
+            const netMat = new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.75 });
+            netMesh = new THREE.Group();
+            netPoints.forEach((ringPts) => {
+                const geo = new THREE.BufferGeometry().setFromPoints(ringPts);
+                netMesh.add(new THREE.Line(geo, netMat));
+            });
+            for (let j = 0; j < 16; j++) {
+                const verticalPts = netPoints.map(ring => ring[j]);
+                const geo = new THREE.BufferGeometry().setFromPoints(verticalPts);
+                netMesh.add(new THREE.Line(geo, netMat));
+            }
+            hoopGroup.add(netMesh);
+
+            scene.add(hoopGroup);
+        }
+
+        // --- 材質輔助函式 ---
+        function createCourtTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#c27838';
+            ctx.fillRect(0, 0, 1024, 1024);
+
+            for (let i = 0; i < 32; i++) {
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.04)';
+                ctx.fillRect(0, i * 32, 1024, 32);
+            }
+
+            ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(48, 48, 928, 928);
+
+            ctx.fillStyle = 'rgba(234, 88, 12, 0.35)';
+            ctx.fillRect(352, 80, 320, 320);
+            ctx.strokeRect(352, 80, 320, 320);
+
+            ctx.beginPath();
+            ctx.arc(512, 140, 360, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function createBasketballTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#ea580c';
+            ctx.fillRect(0, 0, 512, 512);
+
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 10;
+            ctx.beginPath();
+            ctx.moveTo(0, 256);
+            ctx.lineTo(512, 256);
+            ctx.moveTo(256, 0);
+            ctx.lineTo(256, 512);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(256, 256, 175, 0, Math.PI * 2);
+            ctx.stroke();
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function resetBall() {
+            clearTimeout(resetTimer);
+            isBallThrown = false;
+            hasScoredThisShot = false;
+            touchedRimThisShot = false;
+            isChargingShot = false;
+            isDunking = false;
+            isLayupAction = false;
+            shotMeterValue = 0;
+
+            document.getElementById('shotMeterContainer').classList.remove('active');
+            document.getElementById('shootBtn').classList.remove('pressing');
+
+            ballVel.set(0, 0, 0);
+            ballAngVel.set(0, 0, 0);
+            if (basketball) {
+                basketball.rotation.set(0, 0, 0);
+            }
+            syncBallToPlayer();
+        }
+
+        // --- 手機版虛擬搖桿、投籃/扣籃鍵與電腦鍵盤控制 ---
+        function setupMobileAndKeyboardControls() {
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderPlayerCards(btn.dataset.pos);
+                });
+            });
+
+            const joystickZone = document.getElementById('joystickZone');
+            const joystickKnob = document.getElementById('joystickKnob');
+            let joystickTouchId = null;
+            const maxRadius = 38;
+
+            const updateJoystick = (clientX, clientY) => {
+                const rect = joystickZone.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+                let dx = clientX - centerX;
+                let dy = clientY - centerY;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist > maxRadius) {
+                    dx = (dx / dist) * maxRadius;
+                    dy = (dy / dist) * maxRadius;
+                }
+
+                joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+                moveInput.x = dx / maxRadius;
+                moveInput.z = dy / maxRadius;
+            };
+
+            const resetJoystick = () => {
+                joystickTouchId = null;
+                joystickKnob.style.transform = `translate(0px, 0px)`;
+                moveInput.x = 0;
+                moveInput.z = 0;
+            };
+
+            joystickZone.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                if (joystickTouchId !== null) return;
+                const touch = e.changedTouches[0];
+                joystickTouchId = touch.identifier;
+                updateJoystick(touch.clientX, touch.clientY);
+            }, { passive: false });
+
+            joystickZone.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === joystickTouchId) {
+                        updateJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+                        break;
+                    }
+                }
+            }, { passive: false });
+
+            joystickZone.addEventListener('touchend', (e) => {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === joystickTouchId) {
+                        resetJoystick();
+                        break;
+                    }
+                }
+            });
+            joystickZone.addEventListener('touchcancel', resetJoystick);
+
+            let isMouseDraggingJoy = false;
+            joystickZone.addEventListener('mousedown', (e) => {
+                isMouseDraggingJoy = true;
+                updateJoystick(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (isMouseDraggingJoy) updateJoystick(e.clientX, e.clientY);
+            });
+            window.addEventListener('mouseup', () => {
+                if (isMouseDraggingJoy) {
+                    isMouseDraggingJoy = false;
+                    resetJoystick();
+                }
+            });
+
+            const shootBtn = document.getElementById('shootBtn');
+            const startShootOrDunk = (e) => {
+                if (e) e.preventDefault();
+                if (!isGameActive || isBallThrown || isDunking || isLayupAction || isChargingShot) return;
+                initAudio();
+
+                const distToHoop = Math.hypot(playerPos.x - rimPosition.x, playerPos.z - rimPosition.z);
+                if (distToHoop <= DUNK_RANGE) {
+                    executeDunkOrLayup();
+                    return;
+                }
+
+                isChargingShot = true;
+                shotMeterValue = 0;
+                shootBtn.classList.add('pressing');
+                document.getElementById('shotMeterContainer').classList.add('active');
+                updateShotMeterVisuals();
+            };
+
+            const releaseShoot = (e) => {
+                if (e) e.preventDefault();
+                if (!isChargingShot) return;
+                isChargingShot = false;
+                shootBtn.classList.remove('pressing');
+                document.getElementById('shotMeterContainer').classList.remove('active');
+                executeShotWithMeter(shotMeterValue);
+            };
+
+            shootBtn.addEventListener('touchstart', startShootOrDunk, { passive: false });
+            shootBtn.addEventListener('touchend', releaseShoot, { passive: false });
+            shootBtn.addEventListener('touchcancel', releaseShoot, { passive: false });
+            shootBtn.addEventListener('mousedown', startShootOrDunk);
+            window.addEventListener('mouseup', () => {
+                if (isChargingShot) releaseShoot();
+            });
+
+            window.addEventListener('keydown', (e) => {
+                keysPressed[e.code] = true;
+                if (e.code === 'Space' && !e.repeat) startShootOrDunk();
+            });
+            window.addEventListener('keyup', (e) => {
+                keysPressed[e.code] = false;
+                if (e.code === 'Space') releaseShoot();
+            });
+        }
+
+        function applySelectedPlayerStats() {
+            const player = PLAYERS[selectedPlayerIndex];
+            const clampedGreen = Math.min(33, Math.max(5, player.greenPercent));
+            const dunkInfo = player.canDunk ? "可扣籃" : "僅上籃/投籃";
+
+            document.getElementById('selectedSummary').textContent =
+                `已選：${player.name} (${player.posLabel} · 綠區 ${clampedGreen}% · ${dunkInfo} · 出手${player.releaseLabel})`;
+
+            const greenZoneEl = document.getElementById('shotGreenZone');
+            const meterTagEl = document.getElementById('meterPlayerTag');
+            if (greenZoneEl) greenZoneEl.style.height = clampedGreen + '%';
+            if (meterTagEl) meterTagEl.textContent = `${player.name} (${player.releaseLabel}) 綠區 ${clampedGreen}%`;
+
+            if (playerJerseyMat) playerJerseyMat.color.setHex(player.jerseyColor);
+            if (playerShortsMat) playerShortsMat.color.setHex(player.shortsColor);
+            document.getElementById('playerHudName').textContent = player.name.split(' ').pop().toUpperCase();
+        }
+
+        function updateShotMeterVisuals() {
+            const clamped = Math.min(100, Math.max(0, shotMeterValue));
+            document.getElementById('shotFillBar').style.height = clamped + '%';
+            document.getElementById('shotCursor').style.bottom = clamped + '%';
+        }
+
+        function executeDunkOrLayup() {
+            if (isBallThrown || isDunking || isLayupAction) return;
+            const player = PLAYERS[selectedPlayerIndex];
+            dunkStartPos.copy(playerPos);
+            dunkProgress = 0;
+
+            if (player.canDunk) {
+                isDunking = true;
+                isLayupAction = false;
+                playGreenReleaseSound();
+            } else {
+                isLayupAction = true;
+                isDunking = false;
+                playReleaseSound();
+            }
+        }
+
+        function executeShotWithMeter(meterVal) {
+            if (isBallThrown || isDunking || isLayupAction) return;
+
+            const player = PLAYERS[selectedPlayerIndex];
+            const greenSize = Math.min(33, player.greenPercent);
+            const greenStart = 100 - greenSize;
+            const isInGreen = meterVal >= greenStart;
+
+            const startPos = ballPos.clone();
+            const targetPos = rimPosition.clone();
+
+            const horizontalDist = Math.hypot(targetPos.x - startPos.x, targetPos.z - startPos.z);
+            const flightTime = Math.max(0.75, Math.min(1.25, 0.62 + horizontalDist * 0.085));
+            const gravity = -13.5;
+
+            let vx = (targetPos.x - startPos.x) / flightTime;
+            let vz = (targetPos.z - startPos.z) / flightTime;
+            let vy = (targetPos.y - startPos.y - 0.5 * gravity * flightTime * flightTime) / flightTime;
+
+            if (isInGreen) {
+                playGreenReleaseSound();
+                if (Math.random() < 0.94) {
+                    vx += (Math.random() - 0.5) * 0.07;
+                    vz += (Math.random() - 0.5) * 0.07;
+                    showFeedbackBanner("完美綠燈！🔥");
+                } else {
+                    vx += (Math.random() > 0.5 ? 1 : -1) * 0.42;
+                }
+            } else {
+                playReleaseSound();
+                const deficit = (greenStart - meterVal) / greenStart;
+                const powerScale = 1 - deficit * 0.28;
+                vy *= powerScale;
+                vz *= powerScale;
+                vx += (Math.random() - 0.5) * (0.45 + deficit * 1.1);
+            }
+
+            isBallThrown = true;
+            hasScoredThisShot = false;
+            touchedRimThisShot = false;
+            playerJumpVel = 4.2;
+            ballVel.set(vx, vy, vz);
+            ballAngVel.set(-8.5, 0, -vx * 0.6);
+
+            clearTimeout(resetTimer);
+            resetTimer = setTimeout(() => {
+                if (!hasScoredThisShot) {
+                    streak = 0;
+                    updateHUD();
+                    resetBall();
+                }
+            }, 3400);
+        }
+
+        function syncBallToPlayer() {
+            const angleToHoop = Math.atan2(rimPosition.x - playerPos.x, rimPosition.z - playerPos.z);
+            const forwardX = Math.sin(angleToHoop);
+            const forwardZ = Math.cos(angleToHoop);
+            const raiseOffset = isChargingShot ? 0.55 : 0.15;
+
+            ballPos.set(
+                playerPos.x + forwardX * 0.42,
+                1.22 + raiseOffset + playerJumpY,
+                playerPos.z + forwardZ * 0.42
+            );
+
+            if (basketball) {
+                basketball.position.copy(ballPos);
+            }
+        }
+
+        function updatePlayerAndCamera(dt) {
+            const player = PLAYERS[selectedPlayerIndex];
+
+            if (isDunking || isLayupAction) {
+                dunkProgress += dt * (isDunking ? 2.4 : 2.1);
+                const t = Math.min(1, dunkProgress);
+
+                const targetX = rimPosition.x + (isDunking ? 0 : 0.22);
+                const targetZ = rimPosition.z + (isDunking ? 0.48 : 0.72);
+                playerPos.x = dunkStartPos.x + (targetX - dunkStartPos.x) * t;
+                playerPos.z = dunkStartPos.z + (targetZ - dunkStartPos.z) * t;
+
+                const peakHeight = isDunking ? 1.75 : 1.05;
+                playerJumpY = Math.sin(t * Math.PI) * peakHeight;
+
+                if (playerMesh) {
+                    playerMesh.position.set(playerPos.x, playerJumpY, playerPos.z);
+                    playerMesh.rotation.y = Math.atan2(rimPosition.x - playerPos.x, rimPosition.z - playerPos.z);
+                }
+                if (playerLeftArm && playerRightArm) {
+                    playerLeftArm.rotation.x = -2.4;
+                    playerRightArm.rotation.x = -2.4;
+                }
+
+                if (isDunking) {
+                    ballPos.set(
+                        playerPos.x + (rimPosition.x - playerPos.x) * t,
+                        1.55 + playerJumpY,
+                        playerPos.z + (rimPosition.z - playerPos.z) * t
+                    );
+                    if (basketball) basketball.position.copy(ballPos);
+
+                    if (t >= 1) {
+                        isDunking = false;
+                        playerJumpVel = -2.5;
+                        isBallThrown = true;
+                        hasScoredThisShot = false;
+                        touchedRimThisShot = true;
+                        ballPos.set(rimPosition.x, rimPosition.y + 0.08, rimPosition.z);
+                        ballVel.set(0, -5.8, 0);
+                        playDunkImpactSound();
+                    }
+                } else {
+                    ballPos.set(
+                        playerPos.x + (rimPosition.x - playerPos.x) * t,
+                        1.35 + playerJumpY,
+                        playerPos.z + (rimPosition.z - playerPos.z) * t
+                    );
+                    if (basketball) basketball.position.copy(ballPos);
+
+                    if (t >= 0.75) {
+                        isLayupAction = false;
+                        isBallThrown = true;
+                        hasScoredThisShot = false;
+                        touchedRimThisShot = false;
+                        const dx = rimPosition.x - ballPos.x;
+                        const dy = (rimPosition.y + 0.12) - ballPos.y;
+                        const dz = rimPosition.z - ballPos.z;
+                        const layupTime = 0.42;
+                        const g = -13.5;
+                        ballVel.set(
+                            dx / layupTime,
+                            (dy - 0.5 * g * layupTime * layupTime) / layupTime,
+                            dz / layupTime
+                        );
+                        playReleaseSound();
+                    }
+                }
+                return;
+            }
+
+            let moveX = moveInput.x;
+            let moveZ = moveInput.z;
+            if (keysPressed['KeyA'] || keysPressed['ArrowLeft']) moveX -= 1;
+            if (keysPressed['KeyD'] || keysPressed['ArrowRight']) moveX += 1;
+            if (keysPressed['KeyW'] || keysPressed['ArrowUp']) moveZ -= 1;
+            if (keysPressed['KeyS'] || keysPressed['ArrowDown']) moveZ += 1;
+
+            const inputLen = Math.hypot(moveX, moveZ);
+            if (inputLen > 0.05) {
+                const normX = moveX / Math.max(1, inputLen);
+                const normZ = moveZ / Math.max(1, inputLen);
+                const speedFactor = isChargingShot ? 0.35 : 1.0;
+                playerPos.x += normX * player.moveSpeed * speedFactor * dt;
+                playerPos.z += normZ * player.moveSpeed * speedFactor * dt;
+
+                playerPos.x = Math.max(-6.5, Math.min(6.5, playerPos.x));
+                playerPos.z = Math.max(-5.6, Math.min(4.2, playerPos.z));
+
+                const runCycle = performance.now() * 0.014;
+                if (playerLeftLeg && playerRightLeg) {
+                    playerLeftLeg.rotation.x = Math.sin(runCycle) * 0.65;
+                    playerRightLeg.rotation.x = -Math.sin(runCycle) * 0.65;
+                }
+                if (playerLeftArm && playerRightArm && !isChargingShot) {
+                    playerLeftArm.rotation.x = -0.35 - Math.sin(runCycle) * 0.45;
+                    playerRightArm.rotation.x = -0.35 + Math.sin(runCycle) * 0.45;
+                }
+                stepSoundCooldown -= dt;
+                if (stepSoundCooldown <= 0 && playerJumpY <= 0) {
+                    playStepSound();
+                    stepSoundCooldown = 0.28;
+                }
+            } else {
+                if (playerLeftLeg && playerRightLeg) {
+                    playerLeftLeg.rotation.x *= 0.8;
+                    playerRightLeg.rotation.x *= 0.8;
+                }
+                if (playerLeftArm && playerRightArm && !isChargingShot) {
+                    playerLeftArm.rotation.x = -0.35;
+                    playerRightArm.rotation.x = -0.35;
+                }
+            }
+
+            if (playerJumpY > 0 || playerJumpVel !== 0) {
+                playerJumpY += playerJumpVel * dt;
+                playerJumpVel -= 15 * dt;
+                if (playerJumpY <= 0) {
+                    playerJumpY = 0;
+                    playerJumpVel = 0;
+                }
+            }
+
+            if (playerMesh) {
+                playerMesh.position.set(playerPos.x, playerJumpY, playerPos.z);
+                playerMesh.rotation.y = Math.atan2(rimPosition.x - playerPos.x, rimPosition.z - playerPos.z);
+            }
+
+            const distToHoop = Math.hypot(playerPos.x - rimPosition.x, playerPos.z - rimPosition.z);
+            const shootBtn = document.getElementById('shootBtn');
+            const shootTitle = document.getElementById('shootBtnTitle');
+            const shootSub = document.getElementById('shootBtnSub');
+            if (!isChargingShot && !isBallThrown) {
+                if (distToHoop <= DUNK_RANGE) {
+                    if (player.canDunk) {
+                        shootBtn.classList.add('dunk-mode');
+                        shootTitle.textContent = "扣籃";
+                        shootSub.textContent = "點擊暴扣";
+                        if (rangeRing) rangeRing.material.color.setHex(0xfacc15);
+                    } else {
+                        shootBtn.classList.remove('dunk-mode');
+                        shootTitle.textContent = "上籃";
+                        shootSub.textContent = "點擊挑籃";
+                        if (rangeRing) rangeRing.material.color.setHex(0x4ade80);
+                    }
+                } else {
+                    shootBtn.classList.remove('dunk-mode');
+                    shootTitle.textContent = "投籃";
+                    shootSub.textContent = "按住蓄力";
+                    if (rangeRing) rangeRing.material.color.setHex(0x38bdf8);
+                }
+            }
+
+            if (isChargingShot) {
+                if (playerLeftArm && playerRightArm) {
+                    playerLeftArm.rotation.x = -2.2;
+                    playerRightArm.rotation.x = -2.2;
+                }
+                shotMeterValue += player.chargeSpeed * dt;
+                if (shotMeterValue >= 100) {
+                    shotMeterValue = 100;
+                    updateShotMeterVisuals();
+                    isChargingShot = false;
+                    shootBtn.classList.remove('pressing');
+                    document.getElementById('shotMeterContainer').classList.remove('active');
+                    executeShotWithMeter(100);
+                } else {
+                    updateShotMeterVisuals();
+                }
+            }
+
+            if (!isBallThrown) {
+                syncBallToPlayer();
+            }
+
+            if (camera) {
+                const targetCamX = playerPos.x * 0.72;
+                const targetCamZ = playerPos.z + 3.6;
+                const targetCamY = 2.65;
+
+                camera.position.x += (targetCamX - camera.position.x) * 8 * dt;
+                camera.position.y += (targetCamY - camera.position.y) * 8 * dt;
+                camera.position.z += (targetCamZ - camera.position.z) * 8 * dt;
+
+                camera.lookAt(playerPos.x * 0.25, 2.2, -6.5);
+            }
+        }
+
+        function updatePhysics(dt) {
+            updatePlayerAndCamera(dt);
+
+            if (!isBallThrown) {
+                return;
+            }
+
+            prevBallY = ballPos.y;
+
+            const gravity = -13.5;
+            ballVel.y += gravity * dt;
+            ballPos.addScaledVector(ballVel, dt);
+
+            if (basketball) {
+                basketball.rotation.x += ballAngVel.x * dt;
+                basketball.rotation.y += ballAngVel.y * dt;
+                basketball.rotation.z += ballAngVel.z * dt;
+            }
+
+            const rimSamples = 16;
+            for (let i = 0; i < rimSamples; i++) {
+                const angle = (i / rimSamples) * Math.PI * 2;
+                const rx = rimPosition.x + Math.cos(angle) * rimRadius;
+                const rz = rimPosition.z + Math.sin(angle) * rimRadius;
+                const ry = rimPosition.y;
+
+                const dx = ballPos.x - rx;
+                const dy = ballPos.y - ry;
+                const dz = ballPos.z - rz;
+                const dist = Math.hypot(dx, dy, dz);
+                const minDist = ballRadius + 0.028;
+
+                if (dist < minDist && dist > 0.0001) {
+                    touchedRimThisShot = true;
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    const nz = dz / dist;
+
+                    ballPos.x = rx + nx * (minDist + 0.005);
+                    ballPos.y = ry + ny * (minDist + 0.005);
+                    ballPos.z = rz + nz * (minDist + 0.005);
+
+                    const dot = ballVel.x * nx + ballVel.y * ny + ballVel.z * nz;
+                    if (dot < 0) {
+                        const restitution = 0.68;
+                        ballVel.x = (ballVel.x - 2 * dot * nx) * restitution;
+                        ballVel.y = (ballVel.y - 2 * dot * ny) * restitution;
+                        ballVel.z = (ballVel.z - 2 * dot * nz) * restitution;
+                        playBounceSound(Math.min(1, Math.abs(dot) / 6));
+                    }
+                }
+            }
+
+            const boardZ = -6.92;
+            const boardMinX = -1.05;
+            const boardMaxX = 1.05;
+            const boardMinY = 2.77;
+            const boardMaxY = 4.12;
+
+            if (
+                ballPos.z - ballRadius < boardZ + 0.04 &&
+                ballPos.z + ballRadius > boardZ - 0.04 &&
+                ballPos.x > boardMinX - ballRadius &&
+                ballPos.x < boardMaxX + ballRadius &&
+                ballPos.y > boardMinY - ballRadius &&
+                ballPos.y < boardMaxY + ballRadius
+            ) {
+                touchedRimThisShot = true;
+                if (ballVel.z < 0) {
+                    ballPos.z = boardZ + 0.04 + ballRadius;
+                    ballVel.z = -ballVel.z * 0.72;
+                    ballVel.x *= 0.85;
+                    playBounceSound(0.6);
+                }
+            }
+
+            const horizDistToCenter = Math.hypot(ballPos.x - rimPosition.x, ballPos.z - rimPosition.z);
+            if (
+                !hasScoredThisShot &&
+                prevBallY >= rimPosition.y &&
+                ballPos.y < rimPosition.y &&
+                ballVel.y < 0 &&
+                horizDistToCenter < rimRadius * 0.85
+            ) {
+                handleScore();
+            }
+
+            if (netMesh && (netMesh.scale.x > 1.001 || netMesh.scale.z > 1.001)) {
+                netMesh.scale.x += (1 - netMesh.scale.x) * 8 * dt;
+                netMesh.scale.z += (1 - netMesh.scale.z) * 8 * dt;
+            }
+
+            if (ballPos.y - ballRadius < 0) {
+                ballPos.y = ballRadius;
+                if (Math.abs(ballVel.y) > 1.2) {
+                    ballVel.y = -ballVel.y * 0.68;
+                    ballVel.x *= 0.82;
+                    ballVel.z *= 0.82;
+                    playBounceSound(Math.abs(ballVel.y) / 9);
+                } else {
+                    ballVel.y = 0;
+                    ballVel.x *= 0.85;
+                    ballVel.z *= 0.85;
+                }
+            }
+
+            if (basketball) {
+                basketball.position.copy(ballPos);
+            }
+        }
+
+        function handleScore() {
+            hasScoredThisShot = true;
+            clearTimeout(resetTimer);
+
+            const distFromRim = Math.hypot(playerPos.x - rimPosition.x, playerPos.z - rimPosition.z);
+            const isThreePointer = distFromRim > 5.2;
+            const pointsEarned = isThreePointer ? 3 : 2;
+            const isSwish = !touchedRimThisShot;
+
+            score += pointsEarned;
+            makes += 1;
+            streak += 1;
+
+            if (netMesh) {
+                netMesh.scale.set(1.22, 1, 1.22);
+            }
+
+            ballVel.x *= 0.35;
+            ballVel.z *= 0.35;
+            ballVel.y *= 0.65;
+
+            playScoreSound(isSwish, streak);
+            updateHUD();
+
+            const shotLabel = isDunking ? "霸氣扣籃" : (isLayupAction ? "籃下上籃" : (isThreePointer ? "三分命中" : (isSwish ? "空心進球" : "進球得分")));
+            showFeedbackBanner(`${shotLabel}！+${pointsEarned} 🏀`);
+
+            resetTimer = setTimeout(() => {
+                resetBall();
+            }, 1250);
+        }
+
+        function updateHUD() {
+            document.getElementById('scoreVal').textContent = score;
+            document.getElementById('makesVal').textContent = makes;
+            document.getElementById('streakVal').textContent = streak;
+        }
+
+        function showFeedbackBanner(text) {
+            const banner = document.getElementById('feedbackBanner');
+            banner.textContent = text;
+            banner.classList.add('show');
+            setTimeout(() => {
+                banner.classList.remove('show');
+            }, 1300);
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        let lastTime = performance.now();
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (isGameActive) {
+                updatePhysics(dt);
+            }
+
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        // --- 頁面按鈕事件與啟動 ---
+        function bindStartScreenEvents() {
+            const startScreen = document.getElementById('startScreen');
+            const gameUI = document.getElementById('gameUI');
+            const startBtn = document.getElementById('startBtn');
+            const backBtn = document.getElementById('backBtn');
+
+            if (startBtn) {
+                startBtn.onclick = () => {
+                    initAudio();
+                    startScreen.classList.add('hidden');
+                    gameUI.classList.add('visible');
+                    isGameActive = true;
+                    applySelectedPlayerStats();
+                    resetBall();
+                };
+            }
+
+            if (backBtn) {
+                backBtn.onclick = () => {
+                    isGameActive = false;
+                    isChargingShot = false;
+                    isDunking = false;
+                    isLayupAction = false;
+                    document.getElementById('shotMeterContainer').classList.remove('active');
+                    gameUI.classList.remove('visible');
+                    startScreen.classList.remove('hidden');
+                };
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderPlayerCards('ALL');
+            bindStartScreenEvents();
+            try {
+                init3DScene();
+                applySelectedPlayerStats();
+            } catch (err) {
+                console.error(err);
+            }
+            requestAnimationFrame(animate);
+        });
+    </script>
+</body>
+</html>
